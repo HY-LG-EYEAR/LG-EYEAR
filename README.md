@@ -69,11 +69,11 @@ A "no", an unclear answer, or no answer leaves the lights and curtain unchanged;
 
 **Project and team**
 
-| Repository | Purpose | Maintainer |
-| --- | --- | --- |
-| [LG-EYEAR](https://github.com/HY-LG-EYEAR/LG-EYEAR) | This page: system overview, course documents, presentation, and demo video | Jungbin Song |
-| [eyear-team](https://github.com/HY-LG-EYEAR/eyear-team) | How the team coordinated (git-based inboxes read by each member's Claude Code agent), the connection map of all components, and the AWS EC2 server configuration (systemd services, Mosquitto, automatic deployment) | Banseok Shin |
-| [.github](https://github.com/HY-LG-EYEAR/.github) | Organization profile shown on the [HY-LG-EYEAR](https://github.com/HY-LG-EYEAR) GitHub page | Jungbin Song |
+| Repository | Purpose |
+| --- | --- |
+| [LG-EYEAR](https://github.com/HY-LG-EYEAR/LG-EYEAR) | This page: system overview, course documents, presentation, and demo video |
+| [eyear-team](https://github.com/HY-LG-EYEAR/eyear-team) | How the team coordinated (git-based inboxes read by each member's Claude Code agent), the connection map of all components, and the AWS EC2 server configuration (systemd services, Mosquitto, automatic deployment) |
+| [.github](https://github.com/HY-LG-EYEAR/.github) | Organization profile shown on the [HY-LG-EYEAR](https://github.com/HY-LG-EYEAR) GitHub page |
 
 ## Documents
 
