@@ -40,8 +40,8 @@ An evening at home. The robot vacuum has finished Room 2 and is heading for Room
 
 ## Documents
 
-- [Software Engineering document — Submissions C and D (architecture design, implementation, use cases)](docs/SE_G05_EYEAR_C%2BD.pdf) (submitted version, 2026-11-20)
-- [LaTeX source](docs/main.tex) (includes later revisions)
+- [Software Engineering document — (architecture design, implementation, use cases)](docs/SE_G05_EYEAR_Final.pdf)
+- [LaTeX source](docs/main.tex)
 
 ## Status
 
