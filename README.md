@@ -1,4 +1,4 @@
-# EYEAR
+# LG EYEAR
 
 **Eyes and Ears for Proactive Smart Home Orchestration through Spatial Awareness and Multi-Agent Collaboration**
 
