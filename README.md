@@ -12,46 +12,18 @@ The Node processes everything on the device; only semantic room state and recogn
 
 ![System architecture: EYEAR Node on the edge, MQTT broker, World Model, task-specific ML and AI Orchestrator on AWS EC2, and home appliances](docs/images/system_architecture.png)
 
+- **Node** turns camera, microphone, and radar input into semantic room state; raw audio and video stay on the Node. It speaks the Orchestrator's questions and returns the recognized reply as text.
+- **World Model** merges all rooms and devices into one versioned home snapshot.
+- **Orchestrator** runs the Cleaning, Noise, Temperature, and Lighting agents. Non-conflicting proposals are accepted; for a conflict, an LLM picks one of the agents' options, with a deterministic fallback. Every command is validated before it is sent.
+- **App** manages the home, devices, and family members, and enrolls each member's face and voice on the Node.
+
+The app's links to the World Model (family preferences) and to the Orchestrator (pause / resume / reset) are implemented on one side only; in the demo the World Model reads preferences from a configuration file. Rooms other than Room 1 are fed by simulated Nodes.
+
 ### Detailed data flow
 
 Inside the Node, camera and microphone input go through pre-trained models, the radars and brightness through signal rules, and Room Fusion turns the results into one room state. In the cloud, four task-specific models (Cleaning, Noise, Temperature, Lighting) make proposals, and the AI Orchestrator merges them, arbitrates conflicts, and validates every command.
 
 ![Detailed data flow: camera, radars and microphone through local perception and Room Fusion on the Node, MQTT topics, World Model, four task-specific ML models, AI Orchestrator, and devices](docs/images/detailed_data_flow.png)
-
-### Connections
-
-```mermaid
-flowchart LR
-  N["Node (Room 1, physical)<br/>camera, mic, speaker, 2 mmWave radars<br/>eyear-node"]
-  subgraph EC2["AWS EC2 (systemd, auto-deploy from main)"]
-    B(["MQTT broker<br/>Mosquitto"])
-    W["World Model<br/>WorldSnapshot 2.0<br/>eyear-worldmodel"]
-    O["Orchestrator<br/>4 agents + LLM arbitration + validation<br/>eyear-orchestrator"]
-    S["Appliance simulator<br/>worldmodel.device_sim"]
-    AB["App backend<br/>Spring Boot"]
-  end
-  A["Mobile app<br/>Expo<br/>eyear-app"]
-
-  N -->|room state, status, voice reply/command| B
-  B -->|speak| N
-  B -->|room state, device state/result| W
-  W -->|HTTP: snapshots, device results| O
-  O -->|speak, device command| B
-  B -->|voice reply/command| O
-  B -->|device command| S
-  S -->|device state/result| B
-  A -->|face/voice enrollment, home Wi-Fi, features only| N
-  A --- AB
-  AB -.->|family preferences| W
-  A -.->|pause / resume / reset| O
-```
-
-Solid lines run in the demo. Dashed lines are implemented on one side only: the app backend serves family preferences and the Orchestrator accepts control requests, but in the demo the World Model reads preferences from a configuration file, and the app does not yet call the Orchestrator's control API. Other rooms are fed by simulated Nodes.
-
-- **Node** turns camera, microphone, and radar input into semantic room state; raw audio and video stay on the Node. It speaks the Orchestrator's questions and returns the recognized reply as text.
-- **World Model** merges all rooms and devices into one versioned home snapshot.
-- **Orchestrator** runs the Cleaning, Noise, Temperature, and Lighting agents. Non-conflicting proposals are accepted; for a conflict, an LLM picks one of the agents' options, with a deterministic fallback. Every command is validated before it is sent.
-- **App** manages the home, devices, and family members, and enrolls each member's face and voice on the Node.
 
 ## Demonstration scenario
 
