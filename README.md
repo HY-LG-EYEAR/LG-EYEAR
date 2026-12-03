@@ -2,9 +2,23 @@
 
 **Eyes and Ears for Proactive Smart Home Orchestration through Spatial Awareness and Multi-Agent Collaboration**
 
-Shared documents and system integration for [EYEAR](https://github.com/HY-LG-EYEAR) (Hanyang University, CSE406 Software Engineering & ITE351 AI & Applications).
+Project overview and documents for [EYEAR](https://github.com/HY-LG-EYEAR) (Hanyang University, CSE406 Software Engineering & ITE351 AI & Applications).
 
 ## System
+
+### System architecture
+
+The Node processes everything on the device; only semantic room state and recognized text go to the cloud. On AWS EC2, the MQTT broker connects the Node, the World Model, and the Orchestrator, and the Orchestrator sends commands to the (simulated) home appliances.
+
+![System architecture: EYEAR Node on the edge, MQTT broker, World Model, task-specific ML and AI Orchestrator on AWS EC2, and home appliances](docs/images/system_architecture.png)
+
+### Detailed data flow
+
+Inside the Node, camera and microphone input go through pre-trained models, the radars and brightness through signal rules, and Room Fusion turns the results into one room state. In the cloud, four task-specific models (Cleaning, Noise, Temperature, Lighting) make proposals, and the AI Orchestrator merges them, arbitrates conflicts, and validates every command.
+
+![Detailed data flow: camera, radars and microphone through local perception and Room Fusion on the Node, MQTT topics, World Model, four task-specific ML models, AI Orchestrator, and devices](docs/images/detailed_data_flow.png)
+
+### Connections
 
 ```mermaid
 flowchart LR
@@ -32,7 +46,7 @@ flowchart LR
   A -.->|pause / resume / reset| O
 ```
 
-Solid lines run in the final demo. Dashed lines are implemented on one side only: the app backend serves family preferences and the Orchestrator accepts control requests, but in the demo the World Model reads preferences from a configuration file, and the app does not yet call the Orchestrator's control API. Other rooms are fed by simulated Nodes.
+Solid lines run in the demo. Dashed lines are implemented on one side only: the app backend serves family preferences and the Orchestrator accepts control requests, but in the demo the World Model reads preferences from a configuration file, and the app does not yet call the Orchestrator's control API. Other rooms are fed by simulated Nodes.
 
 - **Node** turns camera, microphone, and radar input into semantic room state; raw audio and video stay on the Node. It speaks the Orchestrator's questions and returns the recognized reply as text.
 - **World Model** merges all rooms and devices into one versioned home snapshot.
@@ -41,7 +55,7 @@ Solid lines run in the final demo. Dashed lines are implemented on one side only
 
 ## Demonstration scenario
 
-An evening at home: the robot vacuum is cleaning Room 2 with Room 1 next when resident A walks into Room 1, so it returns to the dock and keeps Room 1 for later. While A rests, the washer switches to low-noise mode and the Node asks once whether A is going to sleep; after "yes" the curtain closes and the light turns off. A later says "Hi LG, turn on the light". When A leaves, only Room 1 is cleaned, and the living-room AC adjusts to both residents' preferences.
+An evening at home. The robot vacuum has finished Room 2 and is heading for Room 1 when resident A walks in: it returns to the dock and keeps Room 1 for later, the washer next door switches to low-noise mode, and the Room 1 AC is set to A's preferred temperature. When A lies down, the Node asks once whether A is going to sleep; after "yes" the curtain closes and the light turns off, and in the dark the radars keep A's presence and identity. A later says "Hi LG, turn on the light". When A leaves, only Room 1 is cleaned, and the living-room AC adjusts to both residents' preferences once A joins B.
 
 ## Components
 
@@ -59,7 +73,7 @@ An evening at home: the robot vacuum is cleaning Room 2 with Room 1 next when re
 
 ## Status
 
-Final demo completed (December 2026). The full chain runs end to end on AWS EC2: Node → broker → World Model → Orchestrator → appliance simulator, with spoken questions and replies between the Orchestrator and the Node. Appliances are simulated; no real LG appliance or ThinQ firmware is controlled.
+The full chain runs end to end on AWS EC2: Node → broker → World Model → Orchestrator → appliance simulator, with spoken questions and replies between the Orchestrator and the Node. Appliances are simulated; no real LG appliance or ThinQ firmware is controlled.
 
 ## Team coordination
 
