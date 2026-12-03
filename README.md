@@ -45,7 +45,7 @@ An evening at home. The robot vacuum has finished Room 2 and is heading for Room
 
 ## Status
 
-The full chain runs end to end on AWS EC2: Node → broker → World Model → Orchestrator → appliance simulator, with spoken questions and replies between the Orchestrator and the Node. Appliances are simulated; no real LG appliance or ThinQ firmware is controlled.
+The full chain runs end to end: the Node in Room 1 sends room state to the services on AWS EC2 (broker → World Model → Orchestrator → appliance simulator), and the Orchestrator's spoken questions and the replies go back and forth through the Node. Appliances are simulated; no real LG appliance or ThinQ firmware is controlled.
 
 ## Team coordination
 
