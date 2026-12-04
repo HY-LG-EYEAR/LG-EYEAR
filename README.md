@@ -90,21 +90,7 @@ A "no", an unclear answer, or no answer leaves the lights and curtain unchanged;
 
 ## Status
 
-### Connections
-
-| Flow | Transport | Status |
-| --- | --- | --- |
-| Room state and Node status: Node → World Model | MQTT | ✅ Implemented on both sides |
-| Home snapshot: World Model → Orchestrator | HTTP | ✅ Implemented on both sides |
-| Speech: Orchestrator → Node | MQTT | ✅ Implemented on both sides |
-| Replies and "Hi LG" commands (text only): Node → Orchestrator | MQTT | ✅ Implemented on both sides |
-| Device commands: Orchestrator → appliance simulator | MQTT | ✅ Implemented on both sides |
-| Device states and results: simulator → World Model → Orchestrator | MQTT, HTTP | ✅ Implemented on both sides |
-| Face and voice enrollment: App → Node | HTTP (home network) | ✅ Implemented on both sides |
-| Family preferences: App backend → World Model | HTTP | ⚠️ Backend side only; the World Model reads profiles and routines from `config/app_demo.json` |
-| Operator control (pause, resume, reset): App → Orchestrator | HTTP | ⚠️ Orchestrator side only |
-
-Details: [eyear-team connections](https://github.com/HY-LG-EYEAR/eyear-team/blob/main/docs/connections.md) (Korean).
+All connections between the Node, World Model, Orchestrator, appliance simulator, and app are implemented on both sides except the two app connections listed under Limitations; see [eyear-team connections](https://github.com/HY-LG-EYEAR/eyear-team/blob/main/docs/connections.md) (Korean).
 
 ### Verification
 
@@ -117,7 +103,7 @@ Details: [eyear-team connections](https://github.com/HY-LG-EYEAR/eyear-team/blob
 ### Limitations
 
 - A complete t0–t7 run on the server with the physical Node, live speech, and the live LLM has not been recorded, and latency has not been measured.
-- The app's preference and control connections above are implemented on one side only.
+- The World Model does not yet read family preferences from the app backend (it uses `config/app_demo.json`), and the app does not yet call the Orchestrator's operator control (pause, resume, reset).
 - Messages are not encrypted in transit; the broker requires a password, and internal ports are closed on the server.
 - Known defects: a question to a resident whose identity is still unknown uses the raw label `UNKNOWN` instead of a name, and in one run the washer switched between low-noise and normal mode every 13–17 seconds while Room 1 occupancy fluctuated.
 
