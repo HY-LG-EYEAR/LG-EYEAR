@@ -1,6 +1,6 @@
 # LG EYEAR
 
-**Eyes and Ears for Proactive Smart Home Orchestration through Spatial Awareness and Multi-Agent Collaboration**
+**EYEAR: Eyes and Ears for Proactive Home Appliance Orchestration Based on Residents' Location and State**
 
 Project overview and documents for [EYEAR](https://github.com/HY-LG-EYEAR) (Hanyang University, Fall 2026, CSE406 Software Engineering & ITE351 AI & Applications).
 
