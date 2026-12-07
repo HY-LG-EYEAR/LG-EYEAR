@@ -35,7 +35,7 @@
       {\includegraphics{#1}}}{%
     \shot{#1}{0.49\textwidth}{#2}}}
 
-\title{EYEAR: Eyes and Ears for Proactive Smart Home Orchestration through Spatial Awareness and Multi-Agent Collaboration}
+\title{EYEAR: Eyes and Ears for Proactive Home Appliance Orchestration Based on Residents' Location and State}
 
 \author{
 \IEEEauthorblockN{Jungbin Song}
@@ -622,7 +622,7 @@ and distinguishes their outputs from EYEAR-specific processing.
 (contract and messages), paho-mqtt, the OpenAI Python SDK, NumPy,
 scikit-learn, joblib, and pytest.
 \item \textbf{Shin:} OpenCV, MediaPipe, InsightFace with ONNX Runtime,
-MobileCLIP (open\_clip), YAMNet (TFLite), faster-whisper, WebRTC VAD,
+MobileCLIP2 (open\_clip), YAMNet (TFLite), faster-whisper, WebRTC VAD,
 CAM++ speaker embeddings through sherpa-onnx, the macOS \fld{say}
 voice, pyserial, PyYAML, and paho-mqtt; Mosquitto and systemd on the
 server.
@@ -662,7 +662,7 @@ Posture
 & Body landmarks; project rules derive posture labels. \\
 
 Rest evidence
-& MobileCLIP / CLIP \cite{mobileclip,clip}
+& MobileCLIP2 / CLIP \cite{mobileclip2,mobileclip,clip}
 & Image--text matching without task-specific training,
 combined with lying posture over a hold time. \\
 
@@ -701,8 +701,9 @@ does not establish decision correctness. \\
 
 Learned scoring
 & scikit-learn \cite{sklearn}
-& Gradient boosting, logistic and ridge regression trained on
-simulator data and compared with rule baselines. \\
+& Poly-2 Ridge Regression, MLP Classifier, ElasticNet Regression, and
+HistGB Classifier, chosen by cross-validation, trained on simulator data and
+compared with rule baselines. \\
 
 Hosting and operation
 & AWS EC2 \cite{ec2}; systemd
@@ -831,17 +832,13 @@ node distance=7mm
 -| node[pos=0.30,above,edgeLabel] {reply / direct command}
 ([xshift=5mm]central.north);
 
-\draw[arr] (app.west)
+\draw[arr,dashed] (app.west)
 -| node[pos=0.25,above,edgeLabel] {preferences}
 ([xshift=5mm]world.south);
 
-\draw[arr] ([xshift=-5mm]app.north)
+\draw[arr,dashed] (app.north)
 -- node[left,edgeLabel] {controls}
-([xshift=-5mm]central.south);
-
-\draw[arr] ([xshift=5mm]central.south)
--- node[right,edgeLabel,align=left] {decisions}
-([xshift=5mm]app.north);
+(central.south);
 
 \coordinate (feedbackBottom) at ([yshift=-12mm]app.south);
 
@@ -854,8 +851,8 @@ snapshots and, as separate messages, forwards correlated device
 results to the Orchestrator. The four agents run inside the
 Orchestrator and read the snapshot it accepted. The control flow from
 the application is not yet implemented, and the preference flow is
-implemented only on the application side (Table~\ref{tab:integration}).
-Crossings without junctions are not connections.}
+implemented only on the application side (Table~\ref{tab:integration});
+both are dashed. Crossings without junctions are not connections.}
 \label{fig:flow}
 \end{figure*}
 
@@ -1199,7 +1196,7 @@ Temperature
 & Present residents and their preferred ranges, room temperature,
 AC capabilities; output power, target, airflow
 & Choose the supported setting that minimizes the squared predicted
-thermal-comfort votes of the present residents (ties toward the mean
+thermal sensations of the present residents (ties toward the mean
 preference), direct airflow to the resident preferring the cooler
 setting, and turn the AC off when the room becomes EMPTY. \\
 
@@ -1511,36 +1508,66 @@ unchanged.
 
 \subsection{Overall Architecture}
 
-Figure~\ref{fig:arch} shows the final architecture in four layers:
-the EYEAR Nodes with local on-device models (01), data transport
+Figure~\ref{fig:arch} shows the final architecture in three parts.
+(01) Edge: the physical EYEAR Node in Room~1 is a laptop with a
+camera, two radars, a microphone, and a speaker; local perception
+runs pretrained models, and Room Fusion turns their outputs into a
+rule-based semantic room state. Simulated Nodes stand in for the other
+rooms. (02) Cloud backend: one AWS EC2 instance runs the Mosquitto
+MQTT broker, the World Model, and the Orchestrator service
+(Python/FastAPI) with the four task-specific models. The World Model
+merges all rooms, appliance states, and the demo household settings
+into a WorldSnapshot 2.0 and sends it to the Orchestrator over HTTP;
+for unresolved conflicts, the Orchestrator sends the OpenAI API the
+candidate options and a compact household context and receives one
+option ID per conflict. (03) Actuation: the home
+appliances, simulated on the same instance, receive device commands
+through the broker and report their states and results the same way.
+
+Figure~\ref{fig:dataflow} details the data flow in four stages: the
+EYEAR Nodes with local on-device processing (01), data transport
 through the MQTT broker (02), decision and orchestration on the EC2
-instance (03), and the home appliances (04). Within a Node, each
-sensor feeds its own processing component (camera: posture and face
-recognition; microphone: sound classification and speaker
-recognition; radars: presence detection and position tracking), and
-only the resulting tags leave the Node. In the implementation the
-posture label comes from MediaPipe landmarks, and MobileCLIP supplies
-the rest evidence combined with it (Section~\ref{sec:node}). The World
+instance (03), and the devices (04); the architecture groups stages
+02 and 03 under the cloud backend. Within a Node, each sensor feeds
+its own processing components (camera: face identity, pose, resting
+check, and brightness; radars: presence and position tracking;
+microphone: sound context, speaker identity, and speech recognition),
+each producing a tag, and Room Fusion combines the tags into the room
+state; only room state and recognized text leave the Node. The World
 Model aggregates the room-tagged results into a whole-home context;
-the four task-specific models score it, and the AI Orchestrator merges
-the proposals, arbitrates conflicts with the LLM or the deterministic
-fallback, validates commands, and sends them to the appliances. In the
-prototype the appliances are the appliance simulator.
+each agent scores it with its task-specific model
+(Table~\ref{tab:models}), and the AI Orchestrator merges the
+proposals, arbitrates conflicts with the LLM or the deterministic
+fallback, validates commands, and sends them through the broker to the
+appliances.
 
 \begin{figure*}[!t]
 \centering
-% The image has wide blank margins at the top and bottom; trim them.
-\IfFileExists{figs/architecture.png}{%
-  \adjustbox{trim={0pt} {.15\height} {0pt} {.03\height},clip,width=0.98\textwidth}%
-    {\includegraphics{figs/architecture.png}}}{%
-  \shot{figs/architecture.png}{0.98\textwidth}{final system architecture}}
-\caption{Final system architecture of EYEAR (logical data flow). Boxes
-are modules or components with their role; arrows are the direction of
-data. In the implemented Node, MediaPipe landmarks give the posture
-label and MobileCLIP gives the rest evidence combined with it. The
-appliances in layer 04 are simulated in the prototype. Where each module
-runs and the command and result paths are shown in Fig.~\ref{fig:deploy}.}
+\IfFileExists{figs/system_architecture.pdf}{%
+  \includegraphics[width=\textwidth]{figs/system_architecture.pdf}}{%
+  \shot{figs/system_architecture.pdf}{\textwidth}{final system architecture}}
+\caption{Final system architecture of EYEAR. Boxes are modules or
+components; arrows are the direction of data, and double-headed arrows
+carry data both ways. Only the Room~1 Node is physical hardware; the
+other Nodes and the home appliances are simulated, the appliances on
+the EC2 instance. Main classes and the connections of the application
+are shown in Fig.~\ref{fig:deploy}.}
 \label{fig:arch}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\IfFileExists{figs/detailed_data_flow.pdf}{%
+  \includegraphics[width=\textwidth]{figs/detailed_data_flow.pdf}}{%
+  \shot{figs/detailed_data_flow.pdf}{\textwidth}{detailed data flow}}
+\caption{Detailed data flow from the sensors to the appliances. Each
+local processing component outputs a tag (identity, posture,
+activity, light, presence, position, audio, voice identity, text);
+the broker lists the MQTT topics. Raw video and audio never leave the
+Node (R-10). The agent models are described in Module~3
+(Table~\ref{tab:models}), and their training data and selection in
+Section~\ref{sec:modelsel}.}
+\label{fig:dataflow}
 \end{figure*}
 
 Figure~\ref{fig:deploy} shows how the modules are deployed, their main
@@ -1666,8 +1693,8 @@ and the module that uses them.
 \midrule
 \brk{eyear-orchestrator/orchestrator} & \brk{contract.py}, \brk{schemas.py}, \brk{features.py}, \brk{agents.py}, \brk{central.py}, \brk{voice.py}, \brk{llm.py}, \brk{server.py}, \brk{config.py} & Orchestrator & Agents, arbitration, service \\
 \brk{eyear-orchestrator/orchestrator} & \brk{fixtures.py}, \brk{demo.py} & Orchestrator & Scenario fixture and standalone demo \\
-\brk{eyear-orchestrator/dataset}, \brk{models} & \brk{simulate.py}, \brk{train.py}; four \brk{.joblib} files, \brk{model_card.json} & Orchestrator & Training data simulator, trained models \\
-\brk{eyear-orchestrator/tests}, \brk{examples}, \brk{docs} & \brk{test_orchestrator.py}, \brk{test_server.py}; snapshots and decisions; \brk{simulator-alignment.md} & Orchestrator & Tests, examples, integration notes \\
+\brk{eyear-orchestrator/dataset}, \brk{models} & \brk{simulate.py}, \brk{compare.py}, \brk{train.py}; four \brk{.joblib} files, \brk{model_card.json} & Orchestrator & Training data simulator, model comparison, trained models \\
+\brk{eyear-orchestrator/tests}, \brk{examples}, \brk{docs} & \brk{test_orchestrator.py}, \brk{test_server.py}; snapshots and decisions; \brk{simulator-alignment.md}, \brk{model-selection.md} & Orchestrator & Tests, examples, integration notes, model selection record \\
 \midrule
 \brk{eyear-app/app/src} & \brk{app/(tabs)}, \brk{app/devices}, \brk{app/routines}, \brk{app/family}, \brk{app/enroll}, \brk{app/node.tsx}, \brk{app/floorplan.tsx}, \brk{app/apartments.tsx}, \brk{components}, \brk{lib/node.ts} & Application & Expo screens, API and Node enrollment clients \\
 \brk{eyear-app/backend/src} & controllers, services (\brk{DeviceService}, \brk{RoutineScheduler}, \brk{DeviceSimulator}, \brk{ApartmentService}, \brk{FamilyService}, \brk{WorldService}), entities & Application & Spring Boot backend \\
@@ -1682,7 +1709,7 @@ and the module that uses them.
 \label{sec:impl}
 
 The descriptions refer to the main branches at Node \fld{2b1dc1f},
-World Model \fld{fd6a497}, Orchestrator \fld{3f8f041}, and
+World Model \fld{fd6a497}, Orchestrator \fld{765f010}, and
 application \fld{41c95ba}, and to the server configuration in the team
 repository. The presentation page and video in Fig.~\ref{fig:sim}
 were added to the World Model repository later and refer to revision
@@ -1968,33 +1995,470 @@ delayed while a reply waits for the LLM. It publishes speech and,
 with \fld{DEVICE_TRANSPORT=mqtt}, device commands, and reports
 refused publishes.
 
-\textbf{Learned scoring.} \fld{dataset/simulate.py} generates 16
-synthetic households over 14 days from hidden states;
-\fld{dataset/train.py} trains on households 0--11 and evaluates on
-12--15 (Table~\ref{tab:models}). The labels are synthetic, so the
-figures show agreement with the simulator, not real-home accuracy.
-The model kind per agent is fixed in the script; for lighting,
-gradient boosting reached a slightly higher AUC (0.821), and the
-simpler logistic model is kept. On the Intel Core Ultra 7 258V laptop
-of Table~\ref{tab:environment}, a full run took about 26\,s including
-data generation, of which training took 12\,s.
+\textbf{Learned scoring.} Each agent scores its options with a lightweight
+scikit-learn model trained on simulator-generated data
+(Table~\ref{tab:models}). \fld{dataset/simulate.py} generates 32
+synthetic households over 28 days; households 0--23 are used for
+training and households 24--31 only for testing. Among nine model
+families compared by cross-validation grouped by household, the family
+with the lowest mean cross-validation error was chosen for each agent;
+Section~\ref{sec:modelsel} describes the data, the candidates, and
+every result. The labels are synthetic, so the figures show agreement
+with the simulator, not real-home accuracy. On the laptop of
+Table~\ref{tab:environment}, the final training run that produced the
+shipped model files fitted the four chosen models in about 13\,s in
+total (recorded in \fld{models/model_card.json}); the fit times in
+Tables~\ref{tab:msreg} and~\ref{tab:msclf} come from the separate
+comparison run.
 
-\begin{table}[!tbp]
-\caption{Learned Models on Held-Out Synthetic Households}
+\begin{table*}[!t]
+\caption{Learned Models on the Eight Held-Out Synthetic Households}
 \label{tab:models}
 \centering
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}L{0.17\columnwidth}L{0.42\columnwidth}Y@{}}
+\begin{tabularx}{\textwidth}{@{}L{0.09\textwidth}L{0.16\textwidth}L{0.31\textwidth}L{0.13\textwidth}Y@{}}
 \toprule
-\textbf{Agent} & \textbf{Model (target)} & \textbf{Rule vs.\ model} \\
+\textbf{Agent} & \textbf{Model} & \textbf{scikit-learn configuration}
+& \textbf{Target} & \textbf{Rule vs.\ model (test)} \\
 \midrule
-Cleaning & Gradient boosting regression (synthetic dirt level) & MAE 0.311 vs.\ 0.063 \\
-Noise & Logistic regression (disturbance) & AUC 0.779 vs.\ 0.830 \\
-Temperature & Ridge regression (comfort vote) & MAE 0.676 vs.\ 0.326 \\
-Lighting & Logistic regression (sleep intent) & AUC 0.655 vs.\ 0.794 \\
+Cleaning & Poly-2 Ridge Regression
+& \fld{PolynomialFeatures(2)}, \fld{StandardScaler}, \fld{Ridge}, $\alpha=1.0$
+& Cleaning need & MAE 0.3025 vs.\ 0.0709 \\
+Noise & MLP Classifier
+& \fld{MLPClassifier}, hidden layers (64, 32), early stopping
+& Disturbance & Log loss 0.5419 vs.\ 0.4833; AUC 0.7841 vs.\ 0.8361 \\
+Temperature & ElasticNet Regression
+& \fld{ElasticNet}, $\alpha=0.001$, L1 ratio 0.5
+& Thermal sensation & MAE 0.7003 vs.\ 0.3968 \\
+Lighting & HistGB Classifier
+& \fld{HistGradientBoostingClassifier}, 200 iterations, learning rate 0.05
+& Sleep intent & Log loss 0.5200 vs.\ 0.2493; AUC 0.6565 vs.\ 0.8376 \\
 \bottomrule
 \end{tabularx}
-\end{table}
+\par\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Every model is preceded by median
+imputation with missing-value indicators and standard scaling. Lower
+MAE and log loss and higher AUC are better. Cleaning predictions are
+clipped to [0, 1] at run time; the reported MAE uses unclipped
+predictions.}
+\end{table*}
+
+\subsection{Model Selection Experiment for the Agent Models}
+\label{sec:modelsel}
+
+This section records how the four models in Table~\ref{tab:models}
+were chosen: how the training data were generated, the datasets of
+the four agents, the evaluation protocol, every candidate that was
+compared, the measured results, and the choice for each agent. The
+scripts are \fld{dataset/simulate.py}, \fld{dataset/compare.py}, and
+\fld{dataset/train.py} in \fld{eyear-orchestrator}; the raw results,
+including every cross-validation fold and the model parameters, are in
+\fld{docs/model-selection/}. All data come from a household simulator.
+The numbers compare models on simulated households; they do not
+indicate accuracy in a real home.
+
+\textbf{Household simulator.} Each household is simulated for 28 days
+in 15-minute steps (96 steps per day, starting on 1 September 2026)
+with its own random generator derived from seed 7 and the household
+index. A household has two residents (probability 2/3) or three, five
+rooms (Room~1, Room~2, and the living room with Nodes; the kitchen and
+the laundry room without), a vacuum docked in the kitchen, a washer in
+the laundry room, and air conditioners in Room~1 and the living room.
+Each resident has a preferred temperature whose center is drawn from a
+normal distribution with mean 25\,$^\circ$C and standard deviation
+1.2\,$^\circ$C, rounded to 0.5\,$^\circ$C (preferred range
+$\pm$1\,$^\circ$C), a quiet-rest preference (not set with probability 0.1,
+otherwise yes with probability 0.7), and a personal comfort offset. At each
+step a resident keeps the previous location and activity with
+probability 0.6; otherwise a new location and resting state are drawn
+from time-of-day tables (for example, resting in the own bedroom with
+probability 0.9 before 07:00, and away with probability 0.6 on weekdays
+between 09:00 and 18:00). Dust accumulates in each room at a
+household-specific rate that rises with the number of residents
+present. The washer starts with probability 0.03 per step and runs for
+90 minutes. A daily cleaning routine for Room~1, Room~2, and the living
+room is requested at 10:00 with a four-hour deadline and stays due
+until 18:00 or until all three rooms are cleaned; while it is due, the
+simulator cleans one empty routine room per step.
+
+\textbf{Snapshots and observation noise.} At every step the simulator
+builds a WorldSnapshot 2.0 with the same contract classes that the
+Orchestrator accepts from the World Model, and the agent datasets are
+computed from it with the same feature functions
+(\fld{orchestrator/features.py}) that the running agents use, so the
+features in training and at run time cannot diverge. The snapshots
+contain observation noise: room occupancy is reported as
+\textsc{Unknown} in 3\% of the steps, room temperature is missing in
+40\%, a resting resident is reported as resting in 85\% of the steps
+(otherwise as other or unknown) and a resident who is not resting is
+reported as other in 95\%, an activity is confirmed in 80\% of the
+cases, posture is unknown in the dark (before 07:00 and from 23:00),
+and each room-to-room noise influence is known to the snapshot only
+with probability 0.7. The run produced 86{,}016 snapshots (32
+households $\times$ 28 days $\times$ 96 steps): 64{,}512 from the 24
+training households and 21{,}504 from the 8 test households. The labels
+are computed from hidden simulator state that is not in the snapshot,
+together with some task inputs (the noise level of the device mode,
+the candidate target temperature, and the room type):
+\begin{itemize}
+\item \emph{Cleaning need}: $1-e^{-D}$ plus Gaussian noise
+($\sigma=0.03$), where $D$ is the hidden dust level of the room; the
+label is not clipped and can fall slightly below 0 or above 1.
+\item \emph{Disturbance}: drawn with probability
+$\sigma(6\,\ell\,i - 3.2 + 1.5\,r + 1.0\,q + u_h)$, where $\ell$ is the
+noise level of the device mode, $i$ the true influence of the source
+room on the occupied room, $r$ whether a resident there is resting,
+$q$ whether a resting resident prefers quiet, and $u_h$ a household
+offset.
+\item \emph{Thermal sensation}: $(T - c - 0.4\,r - b)/1.5$ plus Gaussian
+noise ($\sigma=0.3$), where $T$ is the candidate target temperature,
+$c$ the preferred center, and $b$ the personal offset (positive: too
+warm).
+\item \emph{Sleep intent}: positive only for a resident who is truly
+resting, then drawn with probability
+$\sigma(-2 + 2.2\,\mathit{bedroom} + 2.0\,\mathit{night} +
+0.6\log(1+m) + u_h)$, where night is 21:00--03:00 and $m$ the true
+minutes of rest.
+\end{itemize}
+These hidden models are assumptions of the simulator, not measured
+behavior.
+
+\textbf{Agent datasets.} Table~\ref{tab:msdata} lists the four
+datasets derived from the snapshots. The features are the inputs the
+agents compute at run time. \fld{hour_sin} and \fld{hour_cos} place
+the time of day on a circle. For cleaning, \fld{hours_since_clean} and
+\fld{occupied_hours_since_clean} come from the cleaning history,
+\fld{hours_to_deadline} and \fld{is_due} from the routine, the three
+room-type flags from the room, and \fld{occupied_now} from the current
+occupancy. For noise, \fld{level} is the fixed noise level of the
+device mode, \fld{influence} the observed influence of the source room
+on the occupied room (1 for the same room), \fld{resting} and
+\fld{confirmed} describe residents in that room, and \fld{quiet_pref}
+is the strongest quiet preference among resting residents. For
+temperature, \fld{delta} is the candidate target minus the preferred
+center, \fld{room_delta} the room temperature minus the preferred
+center, and \fld{pref_width} the width of the preferred range. For
+lighting, \fld{log_rest_min} is $\log(1+\text{minutes})$ of the stable
+resting activity, and \fld{bright}, \fld{lying}, and \fld{confirmed}
+come from the room light level, the posture, and the activity. Each
+\fld{*_missing} feature marks an unobserved value.
+
+\begin{table*}[!t]
+\caption{Training Datasets of the Four Agents (32 Households $\times$ 28 Days, Seed 7)}
+\label{tab:msdata}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{0.08\textwidth}L{0.17\textwidth}L{0.14\textwidth}Y L{0.11\textwidth}L{0.17\textwidth}@{}}
+\toprule
+\textbf{Agent} & \textbf{One row per} & \textbf{Label (task)}
+& \textbf{Features} & \textbf{Rows (train / test)}
+& \textbf{Missing values; label statistics} \\
+\midrule
+Cleaning
+& Snapshot $\times$ routine room (3 rooms)
+& Noisy dust-derived score (regression)
+& 10: \brk{hours_since_clean}, \brk{occupied_hours_since_clean},
+\brk{hours_to_deadline}, \brk{is_due}, \brk{is_bedroom}, \brk{is_living},
+\brk{is_kitchen}, \brk{occupied_now}, \brk{hour_sin}, \brk{hour_cos}
+& 258{,}048 (193{,}536 / 64{,}512)
+& \brk{hours_to_deadline} 92.5\%, \brk{hours_since_clean} 1.6\%;
+mean 0.249 / 0.273 \\
+Noise
+& Snapshot $\times$ noise source (device, mode, source room)
+$\times$ occupied room; vacuum sources sampled at 15\%
+& Disturbance, 0/1 (classification)
+& 10: \brk{level}, \brk{influence}, \brk{influence_missing}, \brk{same_room},
+\brk{resting}, \brk{confirmed}, \brk{quiet_pref}, \brk{quiet_pref_missing},
+\brk{hour_sin}, \brk{hour_cos}
+& 84{,}657 (62{,}484 / 22{,}173)
+& \brk{influence} 37.2\%, \brk{quiet_pref} 53.5\%; positive 48.8\% / 41.9\% \\
+Temperature
+& Resident observed in Room~1 or the living room $\times$ 4 random
+targets (18--30\,$^\circ$C)
+& Thermal sensation (regression)
+& 5: \brk{delta}, \brk{room_delta}, \brk{room_temp_missing}, \brk{resting},
+\brk{pref_width}
+& 363{,}256 (265{,}704 / 97{,}552)
+& \brk{room_delta} 39.9\%; mean $-$0.70 / $-$0.64, standard deviation
+2.70 / 2.63 \\
+Lighting
+& Resident reported as resting
+& Sleep intent, 0/1 (classification)
+& 7: \brk{hour_sin}, \brk{hour_cos}, \brk{is_bedroom}, \brk{log_rest_min},
+\brk{bright}, \brk{lying}, \brk{confirmed}
+& 68{,}174 (49{,}198 / 18{,}976)
+& \brk{log_rest_min} 19.7\%; positive 89.8\% / 88.7\% \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\textbf{Split and validation.} The data are split by household:
+households 0--23 for training and 24--31 for testing (3\,:\,1), so no
+household appears in both. Within the 24 training households,
+four-fold cross-validation grouped by household (\fld{GroupKFold}, six
+households per fold) gives the score used for the choice. The test
+households are used neither for training nor for choosing a model,
+only for reporting the results afterwards. A SHA-256 fingerprint of
+each agent's feature matrix, labels, and household identifiers is
+stored with the results, so that a rerun can confirm that it used
+identical data.
+
+\textbf{Candidates.} Table~\ref{tab:mscand} lists the nine model
+families, each in its regression or classification form. Every
+candidate uses the same preprocessing, fitted on the training rows
+only: median imputation with missing-value indicators
+(\fld{SimpleImputer}) followed by \fld{StandardScaler}.
+Hyperparameters are fixed (no tuning), with \fld{random_state=0}
+wherever a model is random, except the classification elastic-net
+logistic regression (\fld{saga} solver), which has no fixed seed. Three further groups were measured for
+comparison but were not eligible for selection: the \emph{rule
+baseline}, which is the hand-written rule each agent falls back to
+without a model file (it is not trained and has no cross-validation
+score); the \emph{previous version (v0.1)} configurations, without the
+common preprocessing, namely gradient boosting with monotonic
+constraints on the first two features (shipped) and ridge regression
+for cleaning, logistic regression (shipped) and gradient boosting for
+noise and lighting, and ridge regression (shipped) and gradient
+boosting for temperature; and, for the two classification agents only,
+linear discriminant analysis and Gaussian naive Bayes as references,
+which have no regression form. No candidate was dropped because of
+file size, training time, or prediction time.
+
+\begin{table*}[!t]
+\caption{The Nine Candidate Model Families (Fixed Hyperparameters)}
+\label{tab:mscand}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{0.15\textwidth}L{0.36\textwidth}Y@{}}
+\toprule
+\textbf{Family} & \textbf{Regression (cleaning, temperature)}
+& \textbf{Classification (noise, lighting)} \\
+\midrule
+Linear & \fld{LinearRegression} & \fld{LogisticRegression}, no penalty \\
+Ridge (L2) & \fld{Ridge}, $\alpha=1.0$ & \fld{LogisticRegression}, $C=1.0$ \\
+ElasticNet & \fld{ElasticNet}, $\alpha=0.001$, L1 ratio 0.5
+& \fld{LogisticRegression}, saga solver, L1 ratio 0.5, $C=1.0$ \\
+Poly-2 & \fld{PolynomialFeatures(2)}, \fld{StandardScaler}, \fld{Ridge}, $\alpha=1.0$
+& \fld{PolynomialFeatures(2)}, \fld{StandardScaler}, \fld{LogisticRegression}, $C=1.0$ \\
+Decision tree & \fld{DecisionTreeRegressor}, maximum depth 12, at least 20 samples per leaf
+& \fld{DecisionTreeClassifier}, same settings \\
+Random forest & \fld{RandomForestRegressor}, 100 trees, maximum depth 12, at least 20 samples per leaf
+& \fld{RandomForestClassifier}, same settings \\
+Extra trees & \fld{ExtraTreesRegressor}, 100 trees, maximum depth 12, at least 20 samples per leaf
+& \fld{ExtraTreesClassifier}, same settings \\
+Hist.\ gradient boosting & \fld{HistGradientBoostingRegressor}, 200 iterations, learning rate 0.05
+& \fld{HistGradientBoostingClassifier}, same settings \\
+MLP & \fld{MLPRegressor}, hidden layers (64, 32), early stopping, at most 200 iterations
+& \fld{MLPClassifier}, same settings \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\textbf{Measurements.} The primary metric is the mean absolute error
+(MAE) for the regression agents and the log loss for the
+classification agents, because the agents use the predicted
+probabilities with thresholds; lower is better for both. Secondary
+metrics are the RMSE and $R^2$ for regression and the ROC AUC, the
+accuracy at $p\ge0.5$, and the Brier score for classification. The
+cross-validation score is the mean and standard deviation of the
+primary metric over the four folds. For the training and test scores,
+each model is refitted on all 24 training households and scored on the
+training rows and on the 8 test households; the gap is the test score
+minus the training score. The fit time is the wall-clock time to fit
+on all training rows, and the file size is that of
+\fld{joblib.dump(..., compress=3)}, the format of the shipped model
+files. The prediction time is measured with \fld{n_jobs=1} for estimators
+that offer it (other thread settings are library defaults): for the
+final estimator alone on already preprocessed test rows, as the mean
+of 300 single-row calls, and for the full pipeline including
+preprocessing, as the mean of 100 single-row calls. The median, the
+95th percentile, and the time per row of a 1000-row batch are
+recorded in the repository. The run used Python 3.13.1, scikit-learn
+1.9.1, NumPy 2.5.5, and joblib 1.6.0 on the Intel Core Ultra 7 258V
+laptop of Table~\ref{tab:environment} (8 logical CPUs, Windows 11) and
+took 11.5 minutes, of which the simulation took 42\,s. Timings vary
+between runs by up to about a factor of two for tree ensembles and
+should be compared by order of magnitude.
+
+\textbf{Selection rule.} For each agent, the shipped model is the
+candidate among the nine families with the lowest mean
+cross-validation score on the primary metric. The test households play
+no part in the choice. Tables~\ref{tab:msreg} and~\ref{tab:msclf}
+give the results of every candidate, with the rule baseline and the
+previous configurations so that the gain can be read directly.
+
+\begin{table*}[!t]
+\caption{Candidate Results for the Regression Agents (MAE; Lower Is Better)}
+\label{tab:msreg}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccccc@{}}
+\toprule
+\textbf{Candidate} & \textbf{CV MAE} & \textbf{Train} & \textbf{Test}
+& \textbf{Gap} & \textbf{Test} & \textbf{Test}
+& \textbf{Fit} & \textbf{File} & \textbf{1-row} & \textbf{Pipeline} \\
+& \textbf{(mean $\pm$ std)} & \textbf{MAE} & \textbf{MAE}
+& & \textbf{RMSE} & \textbf{$R^2$}
+& \textbf{(s)} & \textbf{(KB)} & \textbf{(ms)} & \textbf{1-row (ms)} \\
+\midrule
+\multicolumn{11}{@{}l}{\textit{Cleaning (cleaning need)}} \\
+Rule baseline & --- & 0.3232 & 0.3025 & $-$0.0207 & 0.3633 & $-$2.478 & --- & --- & --- & --- \\
+Linear & 0.0678 $\pm$ 0.0049 & 0.0662 & 0.0730 & $+$0.0069 & 0.0974 & 0.750 & 0.3 & 1.4 & 0.10 & 1.80 \\
+Ridge (L2) & 0.0678 $\pm$ 0.0049 & 0.0662 & 0.0730 & $+$0.0069 & 0.0974 & 0.750 & 0.2 & 1.3 & 0.06 & 1.66 \\
+ElasticNet & 0.0678 $\pm$ 0.0049 & 0.0662 & 0.0730 & $+$0.0068 & 0.0973 & 0.750 & 1.0 & 1.4 & 0.15 & 3.15 \\
+\textbf{Poly-2 + ridge$^{\ast}$} & \textbf{0.0658 $\pm$ 0.0051} & \textbf{0.0638} & \textbf{0.0709} & \textbf{+0.0071} & \textbf{0.0954} & \textbf{0.760} & \textbf{1.6} & \textbf{3.3} & \textbf{0.12} & \textbf{3.64} \\
+Decision tree & 0.0670 $\pm$ 0.0046 & 0.0618 & 0.0723 & $+$0.0105 & 0.0968 & 0.753 & 0.8 & 84.8 & 0.08 & 3.68 \\
+Random forest & 0.0664 $\pm$ 0.0047 & 0.0617 & 0.0715 & $+$0.0098 & 0.0958 & 0.758 & 4.2 & 7{,}569.8 & 4.99 & 6.54 \\
+Extra trees & 0.0660 $\pm$ 0.0048 & 0.0624 & 0.0711 & $+$0.0087 & 0.0952 & 0.761 & 3.2 & 7{,}498.7 & 5.00 & 6.75 \\
+Hist.\ gradient boosting & 0.0660 $\pm$ 0.0048 & 0.0628 & 0.0708 & $+$0.0081 & 0.0949 & 0.763 & 2.3 & 300.7 & 2.84 & 4.77 \\
+MLP & 0.0661 $\pm$ 0.0049 & 0.0632 & 0.0715 & $+$0.0083 & 0.0957 & 0.758 & 64.4 & 66.6 & 0.17 & 3.35 \\
+\textit{v0.1 hist.\ GB (shipped)} & 0.0659 $\pm$ 0.0050 & 0.0635 & 0.0706 & $+$0.0070 & 0.0944 & 0.765 & 1.6 & 169.5 & 2.14 & 2.08 \\
+\textit{v0.1 ridge} & 0.0694 $\pm$ 0.0048 & 0.0677 & 0.0759 & $+$0.0082 & 0.1013 & 0.730 & 0.1 & 0.8 & 0.17 & 3.16 \\
+\midrule
+\multicolumn{11}{@{}l}{\textit{Temperature (thermal sensation)}} \\
+Rule baseline & --- & 0.6986 & 0.7003 & $+$0.0017 & 0.8601 & 0.893 & --- & --- & --- & --- \\
+Linear & 0.3682 $\pm$ 0.0591 & 0.3583 & 0.3969 & $+$0.0386 & 0.4868 & 0.966 & 0.3 & 1.1 & 0.14 & 4.02 \\
+Ridge (L2) & 0.3682 $\pm$ 0.0591 & 0.3583 & 0.3969 & $+$0.0386 & 0.4868 & 0.966 & 0.2 & 1.1 & 0.14 & 3.57 \\
+\textbf{ElasticNet$^{\ast}$} & \textbf{0.3681 $\pm$ 0.0590} & \textbf{0.3583} & \textbf{0.3968} & \textbf{+0.0385} & \textbf{0.4866} & \textbf{0.966} & \textbf{0.2} & \textbf{1.2} & \textbf{0.14} & \textbf{3.29} \\
+Poly-2 + ridge & 0.3686 $\pm$ 0.0590 & 0.3583 & 0.3970 & $+$0.0387 & 0.4868 & 0.966 & 0.6 & 1.7 & 0.13 & 3.63 \\
+Decision tree & 0.3734 $\pm$ 0.0547 & 0.3476 & 0.4162 & $+$0.0686 & 0.5073 & 0.963 & 0.6 & 90.7 & 0.16 & 3.53 \\
+Random forest & 0.3726 $\pm$ 0.0549 & 0.3474 & 0.4156 & $+$0.0682 & 0.5063 & 0.963 & 3.9 & 8{,}078.2 & 10.38 & 14.92 \\
+Extra trees & 0.3702 $\pm$ 0.0552 & 0.3497 & 0.4121 & $+$0.0624 & 0.5020 & 0.964 & 3.8 & 3{,}233.8 & 10.33 & 13.63 \\
+Hist.\ gradient boosting & 0.3715 $\pm$ 0.0568 & 0.3498 & 0.4124 & $+$0.0626 & 0.5020 & 0.964 & 2.7 & 290.0 & 3.53 & 6.47 \\
+MLP & 0.3733 $\pm$ 0.0621 & 0.3583 & 0.3972 & $+$0.0389 & 0.4871 & 0.966 & 19.3 & 64.2 & 0.13 & 3.21 \\
+\textit{v0.1 ridge (shipped)} & 0.3682 $\pm$ 0.0591 & 0.3583 & 0.3969 & $+$0.0386 & 0.4868 & 0.966 & 0.0 & 0.8 & 0.17 & 3.25 \\
+\textit{v0.1 hist.\ GB} & 0.3715 $\pm$ 0.0569 & 0.3498 & 0.4122 & $+$0.0625 & 0.5019 & 0.964 & 3.5 & 286.4 & 5.09 & 4.30 \\
+\bottomrule
+\end{tabular*}
+\par\vspace{2pt}
+\parbox{\textwidth}{\scriptsize Bold with $^{\ast}$: shipped model.
+Italic: measured for comparison only (previous version~0.1); not
+eligible. Gap: test MAE minus training MAE. 1-row: final estimator
+only, preprocessing excluded; Pipeline 1-row: including preprocessing.}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Candidate Results for the Classification Agents (Log Loss; Lower Is Better)}
+\label{tab:msclf}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccccccc@{}}
+\toprule
+\textbf{Candidate} & \textbf{CV log loss} & \textbf{Train} & \textbf{Test}
+& \textbf{Gap} & \textbf{Test} & \textbf{Test} & \textbf{Test}
+& \textbf{Fit} & \textbf{File} & \textbf{1-row} & \textbf{Pipeline} \\
+& \textbf{(mean $\pm$ std)} & \textbf{log loss} & \textbf{log loss}
+& & \textbf{AUC} & \textbf{accuracy} & \textbf{Brier}
+& \textbf{(s)} & \textbf{(KB)} & \textbf{(ms)} & \textbf{1-row (ms)} \\
+\midrule
+\multicolumn{12}{@{}l}{\textit{Noise (disturbance; 41.9\% positive in the test households)}} \\
+Rule baseline & --- & 0.6071 & 0.5419 & $-$0.0652 & 0.784 & 0.753 & 0.1750 & --- & --- & --- & --- \\
+Logistic (no penalty) & 0.4992 $\pm$ 0.0036 & 0.4950 & 0.4928 & $-$0.0022 & 0.826 & 0.756 & 0.1630 & 0.2 & 1.4 & 0.21 & 4.33 \\
+Logistic (L2) & 0.4992 $\pm$ 0.0036 & 0.4950 & 0.4928 & $-$0.0022 & 0.826 & 0.756 & 0.1630 & 0.2 & 1.5 & 0.17 & 3.54 \\
+Logistic (elastic net) & 0.4992 $\pm$ 0.0036 & 0.4950 & 0.4928 & $-$0.0022 & 0.826 & 0.756 & 0.1629 & 0.4 & 1.5 & 0.19 & 4.17 \\
+Poly-2 + logistic & 0.4892 $\pm$ 0.0058 & 0.4820 & 0.4842 & $+$0.0023 & 0.835 & 0.760 & 0.1592 & 0.9 & 3.7 & 0.17 & 4.16 \\
+Decision tree & 0.5589 $\pm$ 0.0269 & 0.4536 & 0.5315 & $+$0.0779 & 0.824 & 0.749 & 0.1656 & 0.2 & 44.7 & 0.16 & 3.39 \\
+Random forest & 0.4941 $\pm$ 0.0118 & 0.4574 & 0.4894 & $+$0.0320 & 0.833 & 0.761 & 0.1600 & 0.9 & 3{,}746.8 & 9.28 & 12.76 \\
+Extra trees & 0.4874 $\pm$ 0.0072 & 0.4667 & 0.4862 & $+$0.0195 & 0.836 & 0.766 & 0.1591 & 0.8 & 4{,}126.1 & 9.80 & 13.21 \\
+Hist.\ gradient boosting & 0.5021 $\pm$ 0.0113 & 0.4618 & 0.4937 & $+$0.0319 & 0.827 & 0.765 & 0.1627 & 1.2 & 247.7 & 2.87 & 5.81 \\
+\textbf{MLP$^{\ast}$} & \textbf{0.4854 $\pm$ 0.0070} & \textbf{0.4746} & \textbf{0.4833} & \textbf{+0.0087} & \textbf{0.836} & \textbf{0.768} & \textbf{0.1588} & \textbf{11.9} & \textbf{73.5} & \textbf{0.18} & \textbf{3.65} \\
+\textit{v0.1 logistic (shipped)} & 0.4992 $\pm$ 0.0036 & 0.4950 & 0.4928 & $-$0.0022 & 0.826 & 0.755 & 0.1629 & 0.1 & 1.0 & 0.16 & 3.03 \\
+\textit{v0.1 hist.\ GB} & 0.5027 $\pm$ 0.0107 & 0.4631 & 0.4925 & $+$0.0294 & 0.828 & 0.758 & 0.1625 & 1.1 & 199.1 & 2.64 & 2.60 \\
+\textit{LDA (reference)} & 0.5047 $\pm$ 0.0031 & 0.4997 & 0.4856 & $-$0.0142 & 0.826 & 0.754 & 0.1605 & 0.1 & 1.8 & 0.20 & 3.50 \\
+\textit{Gaussian NB (reference)} & 0.8808 $\pm$ 0.0433 & 0.8679 & 0.8106 & $-$0.0573 & 0.796 & 0.755 & 0.1896 & 0.1 & 1.6 & 0.33 & 3.91 \\
+\midrule
+\multicolumn{12}{@{}l}{\textit{Lighting (sleep intent; 88.7\% positive in the test households)}} \\
+Rule baseline & --- & 0.5129 & 0.5200 & $+$0.0071 & 0.656 & 0.578 & 0.1828 & --- & --- & --- & --- \\
+Logistic (no penalty) & 0.2367 $\pm$ 0.0087 & 0.2365 & 0.2580 & $+$0.0215 & 0.822 & 0.906 & 0.0729 & 0.1 & 1.3 & 0.25 & 3.28 \\
+Logistic (L2) & 0.2367 $\pm$ 0.0087 & 0.2365 & 0.2580 & $+$0.0215 & 0.822 & 0.906 & 0.0729 & 0.1 & 1.3 & 0.32 & 3.67 \\
+Logistic (elastic net) & 0.2367 $\pm$ 0.0087 & 0.2365 & 0.2580 & $+$0.0215 & 0.822 & 0.906 & 0.0729 & 0.4 & 1.3 & 0.26 & 3.41 \\
+Poly-2 + logistic & 0.2299 $\pm$ 0.0085 & 0.2295 & 0.2503 & $+$0.0208 & 0.836 & 0.908 & 0.0709 & 0.3 & 2.6 & 0.17 & 4.08 \\
+Decision tree & 0.2503 $\pm$ 0.0161 & 0.2202 & 0.2675 & $+$0.0473 & 0.829 & 0.907 & 0.0712 & 0.1 & 22.8 & 0.15 & 3.40 \\
+Random forest & 0.2310 $\pm$ 0.0094 & 0.2214 & 0.2526 & $+$0.0312 & 0.833 & 0.907 & 0.0711 & 0.6 & 1{,}965.8 & 9.58 & 13.27 \\
+Extra trees & 0.2301 $\pm$ 0.0087 & 0.2229 & 0.2510 & $+$0.0281 & 0.834 & 0.908 & 0.0710 & 0.5 & 2{,}090.1 & 9.35 & 13.06 \\
+\textbf{Hist.\ gradient boosting$^{\ast}$} & \textbf{0.2289 $\pm$ 0.0091} & \textbf{0.2234} & \textbf{0.2493} & \textbf{+0.0259} & \textbf{0.838} & \textbf{0.908} & \textbf{0.0705} & \textbf{0.7} & \textbf{113.9} & \textbf{1.34} & \textbf{4.79} \\
+MLP & 0.2317 $\pm$ 0.0076 & 0.2311 & 0.2547 & $+$0.0236 & 0.831 & 0.908 & 0.0717 & 3.2 & 67.3 & 0.20 & 3.34 \\
+\textit{v0.1 logistic (shipped)} & 0.2370 $\pm$ 0.0086 & 0.2367 & 0.2581 & $+$0.0214 & 0.821 & 0.906 & 0.0729 & 0.1 & 0.9 & 0.28 & 3.38 \\
+\textit{v0.1 hist.\ GB} & 0.2289 $\pm$ 0.0092 & 0.2235 & 0.2491 & $+$0.0256 & 0.838 & 0.908 & 0.0705 & 0.5 & 108.5 & 1.52 & 2.07 \\
+\textit{LDA (reference)} & 0.2615 $\pm$ 0.0143 & 0.2611 & 0.2921 & $+$0.0310 & 0.819 & 0.906 & 0.0762 & 0.1 & 1.6 & 0.29 & 3.46 \\
+\textit{Gaussian NB (reference)} & 0.9474 $\pm$ 0.0451 & 0.9473 & 1.0741 & $+$0.1268 & 0.767 & 0.908 & 0.0921 & 0.1 & 1.4 & 0.34 & 3.59 \\
+\bottomrule
+\end{tabular*}
+\par\vspace{2pt}
+\parbox{\textwidth}{\scriptsize Bold with $^{\ast}$: shipped model.
+Italic: measured for comparison only (previous version~0.1 or
+reference models); not eligible. Gap: test log loss minus training log
+loss. Accuracy at $p\ge0.5$. 1-row: final estimator only,
+preprocessing excluded; Pipeline 1-row: including preprocessing.}
+\end{table*}
+
+\textbf{Choice per agent.} \emph{Cleaning: Poly-2 Ridge Regression.}
+It has the lowest cross-validation MAE (0.0658). Extra trees,
+histogram gradient boosting, and the MLP follow within 0.0003, well
+inside one fold standard deviation (about 0.005), so these models are
+close; the polynomial model is also one of the smallest (3.3\,KB) and
+fastest. The plain linear models have a slightly higher mean (0.0678);
+adding degree-2 terms modestly reduced the mean cross-validation MAE. Every model
+reduces the test MAE of the rule by about a factor of four.
+
+\emph{Noise: MLP Classifier.} It has the lowest cross-validation log
+loss (0.4854), followed by extra trees (0.4874) and the polynomial
+logistic model (0.4892). Its train--test gap is small ($+$0.009),
+whereas the single decision tree overfits strongly ($+$0.078) and
+histogram gradient boosting is worse than the linear models in
+cross-validation. Compared with the previously shipped logistic
+regression, the test log loss improves from 0.4928 to 0.4833 and the
+AUC from 0.826 to 0.836. The noise agent proposes the low-noise mode
+at a predicted probability of 0.5 or more.
+
+\emph{Temperature: ElasticNet Regression.} All four linear-family
+models are practically tied (cross-validation MAE 0.3681--0.3686, test
+MAE 0.3968--0.3970, $R^2$ 0.966); ElasticNet has the lowest
+cross-validation mean, by a margin far below the fold standard
+deviation (0.059), and is chosen by the same rule as the other agents.
+The tree-based models fit the training rows better but generalize
+worse (train--test gap about $+$0.06 against $+$0.039 for the linear
+models), which is consistent with a label that is close to linear in
+the features. The temperature agent chooses the target that minimizes
+the sum of the squared predicted sensations of the residents present,
+and a linear model keeps that search smooth.
+
+\emph{Lighting: HistGB Classifier.} It has the lowest
+cross-validation log loss (0.2289), with the polynomial logistic model
+(0.2299) and extra trees (0.2301) close behind. Accuracy does not
+separate the models here: 88.7\% of the test rows are positive, and
+every candidate's accuracy is 0.906--0.908; log loss and AUC (0.838,
+the highest) do. The lighting agent asks the sleep question at a
+predicted probability of 0.3 or more, so calibrated probabilities
+matter. The previous gradient-boosting configuration scores the same;
+the shipped model adds the common preprocessing so that all four
+agents share one pipeline format.
+
+\textbf{Shipped models.} \fld{dataset/train.py} fits exactly these four
+configurations on the 24 training households and saves each as
+\fld{models/<agent>.joblib} together with its kind, version (0.2), and
+feature list; \fld{models/model_card.json} records for each model its
+cross-validation folds, training and test metrics, the test metrics of
+the rule baseline, the fit time, the file size, and the single-row
+prediction time. Their predictions are identical to those of the
+corresponding candidates above. At run time the cleaning prediction is
+clipped to 0--1, and a model is used only if
+its saved feature list matches the agent's current feature order;
+otherwise the agent falls back to its rule. With the new models the
+standalone scenario (t0--t7) produces the same device commands,
+speech, and questions as before (Fig.~\ref{fig:trace}); only the
+agents' scores and model names in the decision records change.
+
+\textbf{Limitations of the experiment.} The data are simulated, so the
+ranking may differ in real homes, and the absolute numbers say nothing
+about real-world accuracy. Hyperparameters were fixed rather than
+tuned for every family, so a tuned model of another family could rank
+differently. Many differences between the best candidates are smaller
+than one fold standard deviation; the rule is deterministic, but those
+candidates should be read as roughly equivalent. Prediction times
+depend on the machine and vary between runs.
 
 \subsection{Module 4: Application}
 
@@ -2076,7 +2540,7 @@ environment files there.
                          cmd  ac_living.set_airflow_target {person_id: person_a}
 \end{verbatim}
 \caption{Standalone scenario run of the Orchestrator (revision
-\fld{3f8f041}, deterministic fallback, simulated appliances). The
+\fld{765f010}, deterministic fallback, simulated appliances). The
 console labels and spoken sentences are Korean in the program and are
 translated and abridged here; the fixture's resident has no configured
 display name, so the label ``A'' is spoken.}
@@ -2087,7 +2551,7 @@ display name, so the label ``A'' is spoken.}
 \label{sec:impl-test}
 
 The Orchestrator has 102 automated tests (\fld{pytest}), all passing
-on revision \fld{3f8f041}: 96 cover contract validation, agents,
+on revision \fld{765f010}: 96 cover contract validation, agents,
 conflicts, LLM selection and fallback, dialogue, display names,
 direct commands, pending commands, retries, the MQTT workers, and the
 full scenario, and 6 cover the HTTP service. The scenario test replays
@@ -2169,7 +2633,7 @@ general air-conditioning policy is described in Use Case~5.}
 \end{figure*}
 
 \begin{table*}[!t]
-\caption{Automated Orchestrator Tests Supporting Use Cases 1--7 (revision \textnormal{\texttt{3f8f041}}, all passing)}
+\caption{Automated Orchestrator Tests Supporting Use Cases 1--7 (revision \textnormal{\texttt{765f010}}, all passing)}
 \label{tab:uctests}
 \centering
 \footnotesize
@@ -2226,8 +2690,9 @@ R-15--R-17 & Secs.~\ref{sec:agents}, \ref{sec:central}; UC1--UC5
 & Orchestrator tests, including invalid LLM selection and fallback. \\
 R-18--R-19 & Secs.~\ref{sec:world}, \ref{sec:central}; UC6
 & Decision key and records tested; device results correlate with commands but do not add records. \\
-R-20 & Module 3, Table~\ref{tab:models}
-& Four trained models with rule fallback; synthetic evaluation only. \\
+R-20 & Module 3, Sec.~\ref{sec:modelsel}, Table~\ref{tab:models}
+& Four models chosen by cross-validation among nine model families,
+with rule fallback; synthetic evaluation only. \\
 R-21 & Sec.~\ref{sec:sim}; Module 2; Fig.~\ref{fig:sim}
 & 3D simulation of the scripted scenario and a presentation page with
 staged Node recordings; mock decision module; not connected to the
@@ -2462,7 +2927,7 @@ door) and documented them as limitations.
 Several things remain to improve. The application does not yet send
 operator controls, and the World Model still reads residents'
 profiles from a file instead of the endpoint the application backend
-now offers. Latency has not been
+now offers. End-to-end response latency has not yet been
 measured, the learned models were evaluated only on synthetic
 households, and messages are not encrypted. Two known defects remain:
 a question addressed to a person whose identity is still unknown uses
@@ -2553,6 +3018,13 @@ reinforced training,''
 in \emph{Proc. IEEE/CVF Conf. Computer Vision and
 Pattern Recognition (CVPR)}, 2024.
 
+\bibitem{mobileclip2}
+F. Faghri, P. K. A. Vasu, C. Koc, V. Shankar, A. Toshev,
+O. Tuzel, and H. Pouransari,
+``MobileCLIP2: Improving multi-modal reinforced training,''
+\emph{Trans. Machine Learning Research (TMLR)}, 2025.
+[Online]. Available: \url{https://arxiv.org/abs/2508.20691}.
+
 \bibitem{clip}
 A. Radford \emph{et al.},
 ``Learning transferable visual models from natural
@@ -2574,10 +3046,10 @@ in \emph{Proc. Int. Conf. Machine Learning (ICML)}, 2023.
 
 \bibitem{mqtt}
 OASIS,
-``MQTT Version 5.0,''
-OASIS Standard, 2019.
+``MQTT Version 3.1.1,''
+OASIS Standard, 2014.
 [Online]. Available:
-\url{https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html}.
+\url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html}.
 
 \bibitem{mosquitto}
 Eclipse Foundation,
