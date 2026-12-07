@@ -18,7 +18,7 @@ EYEAR (EYE + EAR) is a distributed perception and proactive orchestration system
 
 The Node processes everything on the device; only semantic room state and recognized text leave it. On AWS EC2, the MQTT broker connects the Node, the World Model, the Orchestrator, and the appliance simulator, and the Orchestrator sends validated commands to the (simulated) home appliances.
 
-![System architecture: EYEAR Node on the edge, MQTT broker, World Model, task-specific ML and AI Orchestrator on AWS EC2, and home appliances](docs/images/system_architecture.png)
+![System architecture: EYEAR Node on the edge, MQTT broker, World Model, task-specific ML and AI Orchestrator on AWS EC2, and home appliances](docs/images/System_architecture.png)
 
 - **Node** turns camera, microphone, and radar input into a room state message: who is there (face, or voice when the face is not visible), where (radar position), in what posture, whether they are resting, how bright and how loud the room is. In the dark the radars carry the identity recognized earlier. When a sensor is missing or unsure the Node sends `UNKNOWN` or a lower confidence. It speaks the Orchestrator's sentences and returns what it heard as text, including commands after the wake phrase "Hi LG".
 - **World Model** merges the room states, appliance states, and family profiles into one versioned home snapshot (WorldSnapshot 2.0). It only describes the home and marks what it does not know (unknown occupancy, stale evidence).
@@ -30,7 +30,7 @@ The Node processes everything on the device; only semantic room state and recogn
 
 Inside the Node, camera and microphone input go through pre-trained models, the radars and brightness through signal rules, and Room Fusion turns the results into one room state. In the cloud, four task-specific models (Cleaning, Noise, Temperature, Lighting) make proposals, and the AI Orchestrator merges them, arbitrates conflicts, and validates every command.
 
-![Detailed data flow: camera, radars and microphone through local perception and Room Fusion on the Node, MQTT topics, World Model, four task-specific ML models, AI Orchestrator, and devices](docs/images/detailed_data_flow.png)
+![Detailed data flow: camera, radars and microphone through local perception and Room Fusion on the Node, MQTT topics, World Model, four task-specific ML models, AI Orchestrator, and devices](docs/images/Detailed_data_flow.png)
 
 ### Prototype scope
 
