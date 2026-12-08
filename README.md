@@ -8,9 +8,9 @@ EYEAR (EYE + EAR) is a distributed perception and proactive orchestration system
 
 ## Demo video
 
-[![EYEAR demonstration video](https://img.youtube.com/vi/ZBIV4sdLtt4/hqdefault.jpg)](https://www.youtube.com/watch?v=ZBIV4sdLtt4)
+[![EYEAR demonstration video](https://img.youtube.com/vi/Fpn5lfpRjtM/hqdefault.jpg)](https://youtu.be/Fpn5lfpRjtM)
 
-[Watch on YouTube](https://www.youtube.com/watch?v=ZBIV4sdLtt4)
+[Watch on YouTube](https://youtu.be/Fpn5lfpRjtM)
 
 ## System
 
