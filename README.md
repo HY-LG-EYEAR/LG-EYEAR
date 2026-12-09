@@ -81,7 +81,7 @@ A "no", an unclear answer, or no answer leaves the lights and curtain unchanged;
 
 - [Final report (PDF)](docs/SE_G05_EYEAR_Final.pdf): requirements, specification, architecture design and implementation, use cases, and discussion
 - [LaTeX source (main.tex)](docs/main.tex)
-- Final presentation: [PDF](docs/G05_EYEAR_Presentation.pdf) · [PowerPoint](docs/G05_EYEAR_Presentation.pptx) (Korean)
+- Final presentation: [PDF](docs/G05_EYEAR_ppt.pdf) · [PowerPoint](docs/G05_EYEAR_ppt.pptx) (Korean)
 
 ### ITE351 AI & Applications
 
